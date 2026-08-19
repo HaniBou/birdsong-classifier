@@ -1,0 +1,21 @@
+# Secrets — ne jamais versionner la clé d'API
+.env
+
+# Environnement Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Données et artefacts : volumineux et reproductibles, donc hors du dépôt
+/data/
+/runs/
+*.pt
+*.pth
+*.onnx
+
+# Notes de travail, pas destinees au depot
+plan-projet-birdsong-classifier.md
+
+# Divers
+.ipynb_checkpoints/
+.vscode/

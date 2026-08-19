@@ -1,0 +1,142 @@
+# ============================================================================
+# Configuration centralisée du projet birdsong-classifier
+# Tous les scripts lisent ce fichier — aucun hyperparamètre en dur ailleurs.
+# ============================================================================
+
+paths:
+  raw: data/raw            # audio brut téléchargé depuis Xeno-canto
+  cache: data/cache        # spectrogrammes pré-calculés (.npy)
+  runs: runs               # checkpoints + logs TensorBoard
+  metadata: data/metadata.csv        # 1 ligne par enregistrement source
+  clips_index: data/clips_index.csv  # 1 ligne par clip -> son enregistrement
+
+# ----------------------------------------------------------------------------
+# Acquisition Xeno-canto (API v3)
+# ----------------------------------------------------------------------------
+xenocanto:
+  # Qualité minimale : A (meilleure) > B > C > D > E
+  # On garde A et B pour un dataset de départ propre.
+  min_quality: B
+  # Bornes de durée des enregistrements source, en secondes.
+  # Trop court = peu de matière ; trop long = souvent des ambiances multi-espèces.
+  min_length_s: 3
+  max_length_s: 180
+  # Type de vocalisation : "song" (chant) est plus discriminant que "call" (cri).
+  # Mettre à null pour tout accepter.
+  vocalization_type: song
+  # Zone géographique : africa | america | asia | australia | europe
+  # On reste en Europe — les dialectes régionaux d'une même espèce diffèrent,
+  # et le modèle est destiné à du terrain français. null pour tout accepter.
+  area: europe
+  # Plafond d'enregistrements par espèce (évite un dataset déséquilibré).
+  max_per_species: 60
+  # Délai entre deux requêtes API, par politesse envers le serveur.
+  request_delay_s: 1.0
+
+# ----------------------------------------------------------------------------
+# Espèces cibles — 22 espèces communes en France
+# `gen` = genre, `sp` = épithète spécifique (taxonomie Xeno-canto)
+# ----------------------------------------------------------------------------
+species:
+  - { gen: Turdus,        sp: merula,        fr: "Merle noir" }
+  - { gen: Erithacus,     sp: rubecula,      fr: "Rougegorge familier" }
+  - { gen: Parus,         sp: major,         fr: "Mésange charbonnière" }
+  - { gen: Cyanistes,     sp: caeruleus,     fr: "Mésange bleue" }
+  - { gen: Fringilla,     sp: coelebs,       fr: "Pinson des arbres" }
+  - { gen: Sylvia,        sp: atricapilla,   fr: "Fauvette à tête noire" }
+  - { gen: Troglodytes,   sp: troglodytes,   fr: "Troglodyte mignon" }
+  - { gen: Phylloscopus,  sp: collybita,     fr: "Pouillot véloce" }
+  - { gen: Turdus,        sp: philomelos,    fr: "Grive musicienne" }
+  - { gen: Sturnus,       sp: vulgaris,      fr: "Étourneau sansonnet" }
+  - { gen: Passer,        sp: domesticus,    fr: "Moineau domestique" }
+  - { gen: Carduelis,     sp: carduelis,     fr: "Chardonneret élégant" }
+  - { gen: Chloris,       sp: chloris,       fr: "Verdier d'Europe" }
+  - { gen: Pica,          sp: pica,          fr: "Pie bavarde" }
+  - { gen: Garrulus,      sp: glandarius,    fr: "Geai des chênes" }
+  - { gen: Columba,       sp: palumbus,      fr: "Pigeon ramier" }
+  - { gen: Streptopelia,  sp: decaocto,      fr: "Tourterelle turque" }
+  - { gen: Picus,         sp: viridis,       fr: "Pic vert" }
+  - { gen: Dendrocopos,   sp: major,         fr: "Pic épeiche" }
+  - { gen: Corvus,        sp: corone,        fr: "Corneille noire" }
+  - { gen: Cuculus,       sp: canorus,       fr: "Coucou gris" }
+  - { gen: Luscinia,      sp: megarhynchos,  fr: "Rossignol philomèle" }
+
+# ----------------------------------------------------------------------------
+# Traitement du signal (étape 2)
+# ----------------------------------------------------------------------------
+audio:
+  sample_rate: 32000       # standard BirdNET
+  clip_duration_s: 5.0     # durée d'un clip d'entraînement
+  clip_overlap_s: 2.5      # recouvrement au découpage (augmente le nb d'exemples)
+  n_fft: 1024              # fenêtre FFT -> résolution fréquentielle
+  hop_length: 512          # pas d'avance -> résolution temporelle
+  n_mels: 128              # nombre de bandes Mel (hauteur du "spectrogramme-image")
+  fmin: 150                # Hz — sous 150 Hz : bruit de vent/circulation, pas d'oiseau
+  fmax: 15000              # Hz — au-dessus : peu d'énergie utile
+  top_db: 80               # plancher de la dynamique en dB
+  # Rejet des clips silencieux : un clip est gardé si son énergie atteint
+  # cette fraction du niveau sonore de son propre enregistrement.
+  # Un clip de silence étiqueté "merle noir" est du bruit d'annotation pur.
+  min_energy_ratio: 0.15
+
+# ----------------------------------------------------------------------------
+# Découpage train / val / test — PAR ENREGISTREMENT SOURCE (anti-fuite)
+# ----------------------------------------------------------------------------
+split:
+  train: 0.70
+  val: 0.15
+  test: 0.15
+  seed: 42
+
+# ----------------------------------------------------------------------------
+# Inférence (étape 7)
+# ----------------------------------------------------------------------------
+inference:
+  # Sous ce niveau de confiance, on répond "indéterminé" plutôt que de
+  # forcer une des 22 espèces. Palliatif, pas solution : voir la note sur
+  # la classe "background" dans src/infer.py.
+  confidence_threshold: 0.50
+  # Niveau sonore RMS minimal d'une fenêtre pour qu'on tente une prédiction.
+  # Seuil ABSOLU (contrairement au prétraitement) : en flux continu, il n'y
+  # a pas d'enregistrement complet auquel se comparer.
+  rms_threshold: 0.005
+  # Avance entre deux fenêtres d'analyse, en secondes.
+  hop_s: 2.5
+
+# ----------------------------------------------------------------------------
+# Augmentation (étape 3) — appliquée UNIQUEMENT au jeu d'entraînement
+# ----------------------------------------------------------------------------
+augment:
+  enabled: true
+  # Décalage temporel circulaire, en fraction de la largeur du spectrogramme.
+  # Le chant ne commence pas toujours au début du clip.
+  time_shift_max: 0.3
+  # SpecAugment : masquage de bandes de fréquence entières.
+  # Force le réseau à ne pas dépendre d'une seule harmonique.
+  freq_mask_bands: 16      # largeur max d'un masque, en bandes Mel
+  freq_mask_count: 2
+  # SpecAugment : masquage de segments temporels.
+  # Simule une note couverte par un bruit passager.
+  time_mask_frames: 32     # largeur max d'un masque, en trames
+  time_mask_count: 2
+  # Bruit gaussien ajouté au spectrogramme normalisé (écart-type).
+  noise_std: 0.1
+  # Mixup : mélange de deux clips. 0 pour désactiver.
+  # Simule deux oiseaux qui chantent en même temps — situation réelle.
+  mixup_alpha: 0.4
+
+# ----------------------------------------------------------------------------
+# Entraînement (étape 4)
+# ----------------------------------------------------------------------------
+train:
+  architecture: efficientnet_b0
+  pretrained: true
+  batch_size: 32           # point de départ pour 8 Go de VRAM
+  epochs: 30
+  lr: 0.0003
+  weight_decay: 0.01
+  optimizer: adamw
+  scheduler: cosine
+  mixed_precision: true    # AMP — divise ~par 2 l'empreinte VRAM
+  num_workers: 4
+  early_stopping_patience: 7
