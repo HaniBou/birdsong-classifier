@@ -1,0 +1,12 @@
+# Normalise les fins de ligne dans le depot (LF), quel que soit l'OS de travail.
+* text=auto
+
+# Binaires : ne jamais y toucher.
+*.png binary
+*.jpg binary
+*.gif binary
+*.mp4 binary
+*.wav binary
+*.npy binary
+*.pt  binary
+*.onnx binary
