@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Birdsong</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%2308090a'/><path d='M2 8h2l2-4 2 8 2-6 2 4h2' stroke='%23e8e9ea' fill='none' stroke-width='1.2'/></svg>">
+</head>
+<body>
+
+<header class="bar">
+  <div class="wm">
+    <span class="wm-mark"></span>
+    <span class="wm-name">BIRDSONG</span>
+  </div>
+  <div class="bar-meta" id="barMeta"></div>
+</header>
+
+<main>
+
+  <!-- signal -->
+  <section class="panneau" id="panSignal">
+    <div class="pan-tete">
+      <span class="lbl">signal</span>
+      <div class="pan-tete-fin">
+        <span class="lbl dim" id="metaSignal"></span>
+        <button class="fermer" id="btnEffacer" hidden aria-label="Effacer">✕</button>
+      </div>
+    </div>
+
+    <div class="pan-corps scope" id="scope">
+      <canvas id="toileOnde"></canvas>
+      <div class="tete" id="teteLecture" hidden></div>
+
+      <!-- au repos, le micro occupe le centre -->
+      <div class="repos" id="repos">
+        <button class="bouton-capture" id="btnCapture" aria-label="Enregistrer">
+          <span class="bc-anneau"></span>
+          <span class="bc-point"></span>
+        </button>
+        <p class="repos-t">Enregistrer <kbd>R</kbd></p>
+        <p class="repos-s">ou <button class="lien" id="btnParcourir">déposez un fichier</button></p>
+      </div>
+
+      <div class="hud" id="hud" hidden>
+        <span class="hud-pt"></span>
+        <span class="hud-t" id="chronoEnreg">0:00</span>
+      </div>
+    </div>
+
+    <div class="regle" id="regle"></div>
+  </section>
+
+  <!-- spectrogramme -->
+  <section class="panneau" id="panSpectro">
+    <div class="pan-tete">
+      <span class="lbl">log-mel</span>
+      <span class="lbl dim" id="metaSpectro">—</span>
+    </div>
+    <div class="pan-corps spectro">
+      <canvas id="toileSpectro"></canvas>
+      <div class="freqs" id="freqs"></div>
+    </div>
+  </section>
+
+  <!-- transport -->
+  <div class="transport">
+    <button class="tbtn tbtn-rec" id="btnEnreg" title="Enregistrer  (R)">
+      <span class="carre"></span>
+    </button>
+
+    <button class="tbtn" id="btnLecture" title="Lire / Pause  (Espace)" disabled>
+      <svg class="ico-play" viewBox="0 0 16 16" fill="currentColor"><path d="M5 3.5v9l7.5-4.5z"/></svg>
+      <svg class="ico-pause" viewBox="0 0 16 16" fill="currentColor" hidden><path d="M4.5 3.5h2.5v9H4.5zm4.5 0h2.5v9H9z"/></svg>
+    </button>
+
+    <span class="tps"><b id="tCourant">0:00</b><span class="tps-sep">/</span><span id="tTotal">0:00</span></span>
+
+    <div class="vu">
+      <div class="vu-piste"><i id="vuJauge"></i></div>
+      <span class="vu-val" id="vuVal">—</span>
+    </div>
+
+    <span class="lect" id="lectures"></span>
+
+    <button class="go" id="btnAnalyser" disabled>Analyser</button>
+  </div>
+
+  <!-- seuils -->
+  <div class="params">
+    <label class="param">
+      <span class="pl">confiance</span>
+      <input type="range" id="curConfiance" min="0.05" max="0.95" step="0.05" value="0.5">
+      <b id="vConfiance">0.50</b>
+    </label>
+    <label class="param">
+      <span class="pl">rms</span>
+      <input type="range" id="curRms" min="0" max="0.05" step="0.001" value="0.005">
+      <b id="vRms">0.005</b>
+    </label>
+    <label class="param">
+      <span class="pl">avance</span>
+      <input type="range" id="curHop" min="0.5" max="5" step="0.5" value="2.5">
+      <b id="vHop">2.5s</b>
+    </label>
+  </div>
+
+  <!-- résultats -->
+  <section class="panneau resultats" id="panResultats" hidden>
+    <div class="pan-tete">
+      <span class="lbl">résultats</span>
+      <span class="lbl dim" id="metaResultats"></span>
+    </div>
+
+    <div class="verdict" id="verdict"></div>
+
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th class="n">t</th><th>espèce</th><th class="n">conf</th>
+          <th class="n">marge</th><th class="n">rms</th><th>alternatives</th>
+        </tr>
+      </thead>
+      <tbody id="corpsTable"></tbody>
+    </table>
+
+    <p class="pied">
+      Softmax fermé sur 22 classes : aucune sortie « rien ». Une confiance haute
+      sur du bruit reste possible — la <span>marge</span> (top1−top2) est le
+      meilleur signal de doute.
+    </p>
+  </section>
+
+</main>
+
+<div class="depot-voile" id="depotVoile"><span>Déposer</span></div>
+<div class="toast" id="toast" hidden></div>
+<input type="file" id="inputFichier" accept="audio/*" hidden>
+<audio id="lecteur" hidden></audio>
+
+<script src="/app.js"></script>
+</body>
+</html>

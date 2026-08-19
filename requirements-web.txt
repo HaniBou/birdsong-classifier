@@ -1,0 +1,7 @@
+# Dépendances de l'interface web uniquement (src/webapp/).
+# Séparées de requirements.txt : l'entraînement et l'évaluation n'en ont pas
+# besoin, et une machine qui ne fait qu'entraîner n'a pas à installer un
+# serveur HTTP.
+fastapi>=0.115
+uvicorn>=0.34
+python-multipart>=0.0.20
